@@ -1,77 +1,59 @@
 # AI Stock Research Assistant
 
-**Market news ingestion, vector retrieval, and research tools in one Python project.**
+**Explore company research through market data, searchable news, watchlists, and research notes.**
 
-A project independently implemented by **Rina** as part of the DataExpert.io bootcamp, exploring how data engineering and AI applications can support stock research. It brings together market data, searchable news, watchlists, and research notes so a user can investigate a company without switching between separate tools.
+Built independently by **Rina** as a DataExpert.io bootcamp project. This Python project demonstrates data engineering and AI application patterns for stock research.
 
-**Python · Databricks · Lakebase / PostgreSQL · pgvector · sentence-transformers · FastMCP · Flask**
+**Python · Databricks · PySpark · PostgreSQL / Lakebase · pgvector · sentence-transformers · FastMCP · Flask**
 
-## What the project demonstrates
+## At a glance
 
-| Capability | Implementation evidence |
+| Recruiter question | Answer |
 | --- | --- |
-| Market data ingestion | [Massive API client](src/ingestion/massive_client.py), [ingestion interface](app/ingestion_app.py), and [notebooks](notebooks/) |
-| News embeddings | [Embedding notebook export](src/embeddings/ingest_ticker_news_embeddings.py): article and chunk embeddings, batched encoding, duplicate-skipping inserts |
-| Vector retrieval | [MCP server](src/agent/alpaca_mcp_server.py): document and chunk retrieval using pgvector cosine distance |
-| Research tools | [MCP server](src/agent/alpaca_mcp_server.py): quotes, performance, fundamentals, comparisons, watchlists, and notes |
-| Conversational interface | [Flask application](app/app.py) and [intent handlers](app/agent.py) for research commands |
-| Persistent application data | [Dashboard schema and queries](app/db.py), plus [SQL schemas](sql/) for the news/MCP workflow |
-| Trading simulation | [Paper broker](src/agent/paper_broker.py) and staged trade / confirmation tools in the MCP server |
-
-The repository contains two related implementations. The Flask dashboard routes messages to Python handlers and optionally uses an LLM for summaries. The separate MCP server exposes tools to an MCP client. The dashboard is not documented here as a fully autonomous agent or as an MCP client.
+| What problem does it explore? | Bringing market data, company news, watchlists, and research notes into a single research workflow. |
+| How does the news path work? | Massive API → ingestion → PostgreSQL/Lakebase → article and chunk embeddings → pgvector retrieval → MCP research tools. |
+| What can a user explore? | Quotes, performance, fundamentals, comparisons, news, watchlists, research notes, and paper-trading flows. |
+| Where is the interface? | A Flask dashboard with Python intent handlers, plus a separate FastMCP server for MCP clients. |
+| Can I run it locally in minutes? | Not yet verified end to end. It requires Databricks, database, and service credentials; see setup notes below. |
 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    A["Massive API"] --> B["News ingestion"]
-    B --> C["Lakebase news tables"]
-    C --> D["MiniLM embedding pipeline"]
-    D --> E["pgvector document and chunk indexes"]
-    E --> F["MCP research tools"]
-    G["Market data and broker APIs"] --> F
-    G --> H["Flask research dashboard"]
-    H --> I["Dashboard tables and optional LLM summaries"]
+flowchart LR
+    A[Massive API] --> B[Ingestion]
+    B --> C[Lakebase / PostgreSQL]
+    C --> D[Embedding pipeline]
+    D --> E[pgvector document and chunk search]
+    E --> F[MCP research tools]
+    G[Market data and broker APIs] --> F
+    G --> H[Flask dashboard]
+    H --> I[Dashboard database and optional LLM summaries]
 ```
 
-### Two retrieval paths
+There are two related application paths: the Flask dashboard routes requests to Python intent handlers and can use an LLM for summaries; the separate MCP server exposes research tools to an MCP client. The dashboard is not presented as an autonomous agent or an MCP client.
 
-| Path | Embeddings and storage | Retrieval |
-| --- | --- | --- |
-| News pipeline + MCP | Default MiniLM model, 384-dimensional vectors in PostgreSQL pgvector columns | Database cosine-distance queries; HNSW indexes defined in SQL |
-| Flask dashboard | Databricks embedding endpoint; vectors serialized into text columns | Cosine similarity calculated in Python |
+## What the code demonstrates
 
-The dashboard also includes a deterministic hash-vector fallback when its embedding endpoint is unavailable. Those fallback vectors are not a substitute for semantic embeddings, so fallback results should not be used to evaluate semantic retrieval quality.
-
-## Engineering choices visible in the code
-
-- **Document and chunk retrieval:** the news pipeline embeds titles/descriptions and overlapping article-content chunks. Defaults are 800 characters per chunk with 100 characters of overlap.
-- **Repeatable inserts:** news and embedding inserts use stable IDs with `ON CONFLICT DO NOTHING` to skip existing records. This handles repeat ingestion; it does not refresh an existing record when its content changes.
-- **Model metadata:** embedding tables record the model name and embedding timestamp. Changing models also requires checking vector dimensions and rebuilding compatible embeddings/indexes.
-- **SQL-backed retrieval:** the MCP path keeps vectors in PostgreSQL and uses pgvector rather than introducing a separate vector database.
-- **Separate entry points:** ingestion, notebook processing, dashboard requests, and MCP tools have different runtime requirements. Choose a workflow before configuring the environment.
-
-## Repository guide
-
-| Location | Purpose |
+| Capability | Where to look |
 | --- | --- |
-| [src/ingestion/](src/ingestion/) | API client, database connection helper, and secret setup |
-| [src/transformations/](src/transformations/) | Transformation application and supporting clients |
-| [src/embeddings/](src/embeddings/) | Databricks notebook export for news and chunk embeddings |
-| [src/agent/](src/agent/) | FastMCP server, market data adapters, and broker modules |
-| [app/](app/) | Flask dashboard, intent handlers, database queries, and deployment configurations |
-| [notebooks/](notebooks/) | Databricks workflow notebooks exported as Python |
-| [sql/](sql/) | News/vector, watchlist, and research-note schemas |
-| [tests/test_watchlist.py](tests/test_watchlist.py) | External-service integration demonstration |
-| [docs/](docs/) | Earlier implementation and deployment walkthroughs |
+| Market news ingestion | [Massive API client](src/ingestion/massive_client.py), [ingestion app](app/ingestion_app.py), [Databricks notebooks](notebooks/) |
+| Embeddings and chunking | [Embedding pipeline](src/embeddings/ingest_ticker_news_embeddings.py) |
+| Vector retrieval and research tools | [FastMCP server](src/agent/alpaca_mcp_server.py) |
+| Dashboard and request handling | [Flask app](app/app.py), [intent handlers](app/agent.py) |
+| Database schemas and queries | [Dashboard database code](app/db.py), [SQL schemas](sql/) |
+| Paper trading simulation | [Paper broker](src/agent/paper_broker.py) |
 
-## Setup and runtime requirements
+### Engineering details
 
-This is a Databricks-oriented project. A clean-machine, end-to-end setup has not been verified in this documentation update.
+- News articles are represented with document and overlapping content-chunk embeddings. The pipeline defaults to 800-character chunks with 100-character overlap.
+- The MCP retrieval path stores 384-dimensional MiniLM embeddings in PostgreSQL pgvector and queries by cosine distance; HNSW indexes are defined in SQL.
+- Repeat inserts use stable IDs and `ON CONFLICT DO NOTHING`. This skips existing records; it does not refresh changed article content.
+- The Flask dashboard uses a Databricks embedding endpoint and computes cosine similarity in Python. If that endpoint is unavailable, it has a deterministic hash-vector fallback; those vectors are not semantic embeddings.
+- Dashboard and MCP workflows use different schemas and embedding paths. Check the selected entry point before configuring tables or deployment.
 
-### 1. Prepare the environment
+## Run and configure
 
-Use a Databricks workspace, a Lakebase/PostgreSQL database, and credentials for the data services needed by your chosen workflow. The news/MCP workflow requires pgvector. LLM summaries and dashboard embeddings require access to the configured Databricks model endpoints.
+This is a Databricks-oriented project. A clean-machine, end-to-end setup has not been verified.
 
 ```bash
 git clone https://github.com/Rina033/ai-stock-research-assistant.git
@@ -81,61 +63,47 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-The root requirements provide the core packages. Notebook and model-serving dependencies must also be available in the selected Databricks runtime; this is not a verified dependency lockfile.
+The root requirements cover core packages, not a verified lockfile for every notebook or model-serving runtime. Select a workflow and prepare its required Databricks workspace, PostgreSQL/Lakebase database, API credentials, and (where applicable) model endpoints.
 
-### 2. Configure credentials
+1. Review [.env.example](.env.example), [secret setup](src/ingestion/setup_secrets.py), and the connection helper. The example API hostname is a placeholder. Keep credentials out of Git; a local `.env` does not replace Databricks authentication or secret-scope access.
+2. For news/vector retrieval, review [sql/schema.sql](sql/schema.sql). Research-note tools also use [sql/05_setup_research_notes.sql](sql/05_setup_research_notes.sql). The dashboard schema is separately defined in [app/db.py](app/db.py).
+3. Choose the relevant entry point:
 
-Review [.env.example](.env.example), [secret setup](src/ingestion/setup_secrets.py), and the connection helper for the workflow you run.
-
-The source helpers use Databricks secret scopes such as `database/lakebase-url` and `massive/api-key`. Scope/key names can be configured through environment variables. The example API hostname in `.env.example` is a placeholder; use the actual API base URL configured for your service.
-
-Keep credentials outside Git. A local `.env` file alone does not replace Databricks authentication and secret-scope access.
-
-### 3. Prepare the relevant schema
-
-For news/vector retrieval, review and apply [sql/schema.sql](sql/schema.sql). Research-note and visit-tracking tools additionally use [sql/05_setup_research_notes.sql](sql/05_setup_research_notes.sql).
-
-The dashboard defines a separate schema in [app/db.py](app/db.py). These schemas are not interchangeable. Check the queries used by your chosen entry point before applying SQL.
-
-### 4. Select an entry point
-
-| Workflow | Entry point | Runtime note |
+| Workflow | Entry point | Note |
 | --- | --- | --- |
-| News ingestion | [app/ingestion_app.py](app/ingestion_app.py) | Flask application; requires API and database access |
-| Embedding generation | [src/embeddings/ingest_ticker_news_embeddings.py](src/embeddings/ingest_ticker_news_embeddings.py) | Import/run as a Databricks notebook; uses `dbutils.widgets` and notebook display functions |
-| Research dashboard | [app/app.py](app/app.py) | [app/app.yaml](app/app.yaml) launches `python app.py` from the app source directory |
-| MCP tool server | [src/agent/alpaca_mcp_server.py](src/agent/alpaca_mcp_server.py) | Requires its sibling broker modules, database configuration, and an MCP client |
+| News ingestion | [app/ingestion_app.py](app/ingestion_app.py) | Requires API and database access |
+| Embedding generation | [embedding notebook export](src/embeddings/ingest_ticker_news_embeddings.py) | Runs in Databricks; uses `dbutils.widgets` and notebook display functions |
+| Research dashboard | [app/app.py](app/app.py) | [app/app.yaml](app/app.yaml) launches it from the app source directory |
+| MCP tools | [src/agent/alpaca_mcp_server.py](src/agent/alpaca_mcp_server.py) | Needs sibling broker modules, database configuration, and an MCP client |
 
-The MCP deployment configuration in [app/mcp_app.yaml](app/mcp_app.yaml) references `alpaca_mcp_server.py`, which lives in `src/agent/`. Assemble the deployment source directory accordingly; deploying `app/` alone will not provide that entry point.
+The MCP deployment configuration at [app/mcp_app.yaml](app/mcp_app.yaml) points to a server located under `src/agent/`; deploying `app/` alone will not include that entry point.
 
-### Example research commands
-
-These illustrate the intended dashboard workflow; successful responses depend on configured services and available data.
+Example dashboard requests (responses depend on configured services and data):
 
 - `Add AAPL to my watchlist`
-- `Show my watchlist`
 - `Compare AAPL and MSFT`
 - `Show news for AAPL`
 - `What changed since last visit?`
 
-## Validation and current limitations
+## Validation and limitations
 
-- **Testing:** [test_watchlist.py](tests/test_watchlist.py) is an integration demonstration that calls external services and writes watchlist data. Its import paths and expected watchlist columns need alignment with the chosen runtime/schema. It is not evidence of a passing automated test suite.
-- **Deployment:** this repository contains deployment configurations, but no live demo availability is asserted here.
-- **Retrieval quality:** no measured relevance benchmark, latency result, or production-scale throughput is published here.
-- **User isolation:** some MCP functions have demo email defaults, while the dashboard supports a default user. Review identity handling before multi-user deployment.
-- **Configuration consistency:** the dashboard and MCP paths have different schemas and embedding approaches. Model dimensions, table names, and source packaging require verification.
-- **Project ownership:** Rina independently implemented the full project, including data ingestion, transformations, embedding generation, retrieval, MCP tools, the dashboard, database schemas, and deployment configuration.
+- [tests/test_watchlist.py](tests/test_watchlist.py) is an external-service integration demonstration that writes watchlist data. Its imports and expected columns need alignment with the selected runtime/schema; it does not establish a passing automated test suite.
+- No live demo, retrieval relevance benchmark, latency result, or production-scale throughput is claimed.
+- Some MCP functions include demo email defaults, and the dashboard supports a default user. Review identity handling before multi-user use.
+- Notebook dependencies and deployment packaging need verification for the selected runtime.
+
+## Repository guide
+
+- [src/ingestion/](src/ingestion/) — API client, database connection, and secret setup
+- [src/transformations/](src/transformations/) — transformation application and supporting clients
+- [src/embeddings/](src/embeddings/) — Databricks notebook export for embeddings
+- [src/agent/](src/agent/) — FastMCP server, market data adapters, and broker modules
+- [app/](app/) — Flask dashboard, handlers, database queries, deployment configs
+- [notebooks/](notebooks/) — exported Databricks workflows
+- [sql/](sql/) — news/vector, watchlist, and research-note schemas
 
 ## Further reading
 
-- [Ingestion walkthrough](docs/day-1-ingestion.md)
-- [Embedding walkthrough](docs/day-2-embeddings.md)
-- [Dashboard and MCP walkthrough](docs/day-3-dashboard.md)
-- [SQL guide](docs/sql-readme.md)
-
-These walkthroughs capture earlier development steps. Cross-check commands and paths against the current repository and the runtime notes above.
-
-## License
+[Ingestion walkthrough](docs/day-1-ingestion.md) · [Embedding walkthrough](docs/day-2-embeddings.md) · [Dashboard and MCP walkthrough](docs/day-3-dashboard.md) · [SQL guide](docs/sql-readme.md)
 
 See [LICENSE](LICENSE).
