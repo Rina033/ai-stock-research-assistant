@@ -87,7 +87,14 @@ Example dashboard requests (responses depend on configured services and data):
 
 ## Validation and limitations
 
-- [tests/test_watchlist.py](tests/test_watchlist.py) is an external-service integration demonstration that writes watchlist data. Its imports and expected columns need alignment with the selected runtime/schema; it does not establish a passing automated test suite.
+Run the isolated, standard-library unit tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The tests in [tests/test_watchlist.py](tests/test_watchlist.py) cover dashboard watchlist intent routing and ticker extraction. They stub the dashboard's service modules and make no network calls or database writes. They do not validate live API, database, embedding, MCP, or deployment behavior.
+
 - No live demo, retrieval relevance benchmark, latency result, or production-scale throughput is claimed.
 - Some MCP functions include demo email defaults, and the dashboard supports a default user. Review identity handling before multi-user use.
 - Notebook dependencies and deployment packaging need verification for the selected runtime.
