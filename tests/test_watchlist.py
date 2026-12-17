@@ -1,11 +1,12 @@
-"""Unit tests for watchlist intent routing and ticker extraction.
+"""Unit tests for watchlist routing, ticker extraction, and the sample research flow.
 
-These tests load the dashboard agent with its service modules stubbed, so they
-do not call Databricks, market-data APIs, an LLM, or a database.
+These tests stub service boundaries and do not call Databricks, market-data APIs,
+an LLM, or a database.
 """
 
 import importlib.util
 from pathlib import Path
+import subprocess
 import sys
 import types
 import unittest
@@ -14,6 +15,7 @@ from unittest.mock import patch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 AGENT_PATH = PROJECT_ROOT / "app" / "agent.py"
+DEMO_PATH = PROJECT_ROOT / "examples" / "demo_research_flow.py"
 
 
 def load_agent_module():
@@ -74,6 +76,22 @@ class TickerExtractionTests(unittest.TestCase):
             agent._extract_tickers("Show my watchlist"),
             [],
         )
+
+
+class ResearchFlowDemoTests(unittest.TestCase):
+    def test_demo_runs_agent_flow_and_labels_fixture_data(self):
+        result = subprocess.run(
+            [sys.executable, str(DEMO_PATH)],
+            cwd=PROJECT_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertIn("DEMO ONLY", result.stdout)
+        self.assertIn("Request: Summarize AAPL performance", result.stdout)
+        self.assertIn("**AAPL** — $193.25", result.stdout)
+        self.assertIn("Return: +7.36%", result.stdout)
 
 
 if __name__ == "__main__":
