@@ -85,6 +85,32 @@ Example dashboard requests (responses depend on configured services and data):
 - `Show news for AAPL`
 - `What changed since last visit?`
 
+## Reproducible research-flow demo
+
+Run the dashboard agent's actual intent routing and price-summary handler with deterministic fixture data:
+
+```bash
+python examples/demo_research_flow.py
+```
+
+The demo sends `Summarize AAPL performance` through `run_agent`. It stubs the market-data API, database writes, and LLM boundary, so it needs no credentials or network access. **The printed prices are sample fixtures, not live or historical market data.** The agent code formats the fixture quote and history as it would format service results.
+
+Example output:
+
+```text
+DEMO ONLY: deterministic sample data; market API, database, and LLM are mocked.
+Request: Summarize AAPL performance
+Response:
+**AAPL** — $193.25
+Change: +1.25 (+0.65%)
+Day Range: $191.50 - $194.10
+Volume: 42,100,000
+
+3-Month Performance:
+  Return: +7.36%
+  Range: $180.00 - $193.25
+```
+
 ## Validation and limitations
 
 Run the isolated, standard-library unit tests with:
@@ -93,9 +119,9 @@ Run the isolated, standard-library unit tests with:
 python -m unittest discover -s tests -v
 ```
 
-The tests in [tests/test_watchlist.py](tests/test_watchlist.py) cover dashboard watchlist intent routing and ticker extraction. They stub the dashboard's service modules and make no network calls or database writes. They do not validate live API, database, embedding, MCP, or deployment behavior.
+The tests in [tests/test_watchlist.py](tests/test_watchlist.py) cover watchlist intent routing, ticker extraction, and execution of the deterministic research-flow demo. Service boundaries are stubbed; tests make no network calls or database writes. They do not validate live API, database, embedding, MCP, or deployment behavior.
 
-- No live demo, retrieval relevance benchmark, latency result, or production-scale throughput is claimed.
+- No live hosted demo, retrieval relevance benchmark, latency result, or production-scale throughput is claimed.
 - Some MCP functions include demo email defaults, and the dashboard supports a default user. Review identity handling before multi-user use.
 - Notebook dependencies and deployment packaging need verification for the selected runtime.
 
@@ -106,6 +132,7 @@ The tests in [tests/test_watchlist.py](tests/test_watchlist.py) cover dashboard 
 - [src/embeddings/](src/embeddings/) — Databricks notebook export for embeddings
 - [src/agent/](src/agent/) — FastMCP server, market data adapters, and broker modules
 - [app/](app/) — Flask dashboard, handlers, database queries, deployment configs
+- [examples/](examples/) — deterministic research-flow demonstration
 - [notebooks/](notebooks/) — exported Databricks workflows
 - [sql/](sql/) — news/vector, watchlist, and research-note schemas
 
